@@ -53,7 +53,7 @@ const AuthForm = ({ type }: { type: FormType }) => {
 
         const result = await signUp({
           uid: userCredential.user.uid,
-          name: name,
+          name: name ?? "",
           email,
         })
 
@@ -74,11 +74,16 @@ const AuthForm = ({ type }: { type: FormType }) => {
           return
         }
 
-        // ✅ Optional: send token to backend for session handling
-        await signIn({
+        // ✅ Create the server session (API routes need this cookie)
+        const result = await signIn({
           email,
           idToken,
         })
+
+        if (!result?.success) {
+          toast.error(result?.message || "Sign in failed. Please try again.")
+          return
+        }
 
         toast.success("Signed in successfully!")
         router.push("/") // 👈 change to your post-login route

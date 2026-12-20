@@ -1,6 +1,7 @@
 import { useState, useCallback, useRef, useEffect } from 'react';
 
 type VoiceType = 'alloy' | 'echo' | 'shimmer';
+const MAX_SESSION_MS = 15 * 60 * 1000; // hard stop after 15 minutes
 
 interface UseVoiceAgentReturn {
   isConnected: boolean;
@@ -8,7 +9,7 @@ interface UseVoiceAgentReturn {
   isUserSpeaking: boolean;
   transcript: string;
   error: string | null;
-  connect: () => Promise<void>;
+  connect: (instructions?: string) => Promise<void>;
   disconnect: () => void;
   interrupt: () => void;
   sendMessage: (text: string) => void;
@@ -16,7 +17,7 @@ interface UseVoiceAgentReturn {
   currentVoice: VoiceType;
 }
 
-export const useVoiceAgent = (): UseVoiceAgentReturn => {
+export const useVoiceAgent = (options?: { onUserTranscript?: (text: string) => void }): UseVoiceAgentReturn => {
   const [isConnected, setIsConnected] = useState(false);
   const [isAgentSpeaking, setIsAgentSpeaking] = useState(false);
   const [isUserSpeaking, setIsUserSpeaking] = useState(false);
@@ -29,6 +30,9 @@ export const useVoiceAgent = (): UseVoiceAgentReturn => {
   const mediaStreamRef = useRef<MediaStream | null>(null);
   const processorRef = useRef<ScriptProcessorNode | null>(null);
   const nextAudioTimeRef = useRef(0);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const onUserTranscriptRef = useRef(options?.onUserTranscript);
+  onUserTranscriptRef.current = options?.onUserTranscript;
 
   // 🔥 Initialize AudioContext properly
   const initAudioContext = useCallback(async () => {
@@ -44,13 +48,14 @@ export const useVoiceAgent = (): UseVoiceAgentReturn => {
   }, []);
 
   // 🔥 Connect to Realtime API
-  const connect = useCallback(async () => {
+  const connect = useCallback(async (instructions?: string) => {
     try {
       setError(null);
 
       const sessionResponse = await fetch('/api/realtime-sessions');
       if (!sessionResponse.ok) {
-        throw new Error('Failed to create session');
+        const errData = await sessionResponse.json().catch(() => ({}));
+        throw new Error(errData.error || 'Failed to create session');
       }
 
       const sessionData = await sessionResponse.json();
@@ -67,11 +72,18 @@ export const useVoiceAgent = (): UseVoiceAgentReturn => {
       ws.onopen = async () => {
         setIsConnected(true);
 
+        // Hard stop so a session can't run forever
+        timerRef.current = setTimeout(() => {
+          setError('Session time limit reached');
+          wsRef.current?.close();
+        }, MAX_SESSION_MS);
+
         ws.send(JSON.stringify({
           type: 'session.update',
           session: {
             modalities: ['text', 'audio'],
             instructions:
+              instructions ??
               'You are a professional interviewer. Ask one interview question at a time. Wait for the candidate to finish speaking before responding.',
             voice: currentVoice,
             input_audio_format: 'pcm16',
@@ -87,9 +99,6 @@ export const useVoiceAgent = (): UseVoiceAgentReturn => {
         }));
 
         await startAudioInput(ws);
-
-        // 🔥 Trigger first question automatically
-        ws.send(JSON.stringify({ type: 'response.create' }));
       };
 
       ws.onmessage = (event) => {
@@ -166,7 +175,12 @@ export const useVoiceAgent = (): UseVoiceAgentReturn => {
         break;
 
       case 'conversation.item.input_audio_transcription.completed':
-        setTranscript(prev => prev + '\nUser: ' + event.transcript);
+        setTranscript(prev => prev + '\nYou: ' + event.transcript);
+        onUserTranscriptRef.current?.(event.transcript ?? '');
+        break;
+
+      case 'response.audio_transcript.done':
+        setTranscript(prev => prev + '\nInterviewer: ' + event.transcript);
         break;
 
       case 'response.audio.delta':
@@ -257,6 +271,11 @@ export const useVoiceAgent = (): UseVoiceAgentReturn => {
   }, []);
 
   const cleanup = () => {
+    if (timerRef.current) {
+      clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+
     processorRef.current?.disconnect();
     processorRef.current = null;
 

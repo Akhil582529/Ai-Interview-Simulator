@@ -1,7 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { 
   Phone,
   PhoneOff,
@@ -10,12 +9,12 @@ import {
   Volume2,
   VolumeX,
   MessageSquare,
-  Loader2,
   CheckCircle,
   AlertCircle
 } from "lucide-react";
 import { Interview, InterviewSession } from '@/types/interview';
 import { useVoiceAgent } from '@/utils/useVoiceAgent';
+import { buildVoiceInstructions } from '@/utils/voiceInstructions';
 
 interface VoiceAgentInterviewProps {
   interview: Interview;
@@ -27,14 +26,25 @@ interface VoiceAgentInterviewProps {
 
 export const VoiceAgentInterview: React.FC<VoiceAgentInterviewProps> = ({
   interview,
-  session,
   onAnswerChange,
   onFinish,
   onExit,
 }) => {
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
   const [conversationStarted, setConversationStarted] = useState(false);
-  
+
+  // Spoken answers collected per question (this is what feeds the feedback report)
+  const answersRef = useRef<string[]>(interview.questions.map(() => ''));
+  const questionIndexRef = useRef(0);
+
+  const handleUserTranscript = (text: string) => {
+    const clean = text.trim();
+    if (!clean) return;
+    const i = questionIndexRef.current;
+    answersRef.current[i] = answersRef.current[i] ? `${answersRef.current[i]} ${clean}` : clean;
+    onAnswerChange(i, answersRef.current[i]);
+  };
+
   const {
     isConnected,
     isAgentSpeaking,
@@ -45,51 +55,52 @@ export const VoiceAgentInterview: React.FC<VoiceAgentInterviewProps> = ({
     disconnect,
     interrupt,
     sendMessage,
-    currentVoice,
-  } = useVoiceAgent();
+  } = useVoiceAgent({ onUserTranscript: handleUserTranscript });
 
   const currentQuestion = interview.questions[currentQuestionIndex];
   const progress = ((currentQuestionIndex + 1) / interview.questions.length) * 100;
 
-  // Start conversation when connected
+  // Start the conversation once connected
   useEffect(() => {
     if (isConnected && !conversationStarted) {
       setConversationStarted(true);
-      // Send first question
-      const greeting = `Hello! I'm conducting an interview for the ${interview.role} position. Let's begin. ${currentQuestion}`;
-      sendMessage(greeting);
+      sendMessage(
+        `Begin the interview. Greet the candidate briefly, then ask this first question: "${interview.questions[0]}"`
+      );
     }
-  }, [isConnected, conversationStarted, currentQuestion, interview.role, sendMessage]);
+  }, [isConnected, conversationStarted, interview.questions, sendMessage]);
 
-  // Handle connecting
+  // Allow a fresh start if the connection drops or hits the time limit
+  useEffect(() => {
+    if (!isConnected) setConversationStarted(false);
+  }, [isConnected]);
+
   const handleConnect = async () => {
-    await connect();
+    await connect(buildVoiceInstructions(interview));
   };
 
-  // Handle disconnecting
   const handleDisconnect = () => {
     disconnect();
     setConversationStarted(false);
   };
 
-  // Move to next question
   const handleNextQuestion = () => {
     if (currentQuestionIndex < interview.questions.length - 1) {
       const nextIndex = currentQuestionIndex + 1;
+      questionIndexRef.current = nextIndex;
       setCurrentQuestionIndex(nextIndex);
-      
-      const nextQuestion = interview.questions[nextIndex];
-      sendMessage(`Great, thank you. Next question: ${nextQuestion}`);
+      sendMessage(
+        `Briefly acknowledge the previous answer in a few words, then ask this next question: "${interview.questions[nextIndex]}"`
+      );
     }
   };
 
-  // Finish interview
   const handleFinishInterview = () => {
-    sendMessage("Thank you for completing the interview. We'll be in touch soon!");
+    sendMessage('The interview is over. Thank the candidate warmly in one or two sentences and say goodbye.');
     setTimeout(() => {
       disconnect();
       onFinish();
-    }, 3000);
+    }, 6000);
   };
 
   return (
@@ -319,7 +330,7 @@ export const VoiceAgentInterview: React.FC<VoiceAgentInterviewProps> = ({
                   </li>
                   <li className="flex items-start">
                     <span className="font-bold mr-2">5.</span>
-                    <span>Move through questions at your own pace</span>
+                    <span>Click "Next Question" only after you've finished your answer</span>
                   </li>
                 </ul>
               </div>

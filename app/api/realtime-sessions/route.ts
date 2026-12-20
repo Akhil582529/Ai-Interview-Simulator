@@ -1,14 +1,26 @@
-import { NextRequest } from 'next/server';
-import OpenAI from 'openai';
+import { NextRequest, NextResponse } from 'next/server';
+import { getUidFromSession, consumeQuota, DAILY_LIMITS } from '@/lib/apiGuard';
 
-// This creates a WebSocket connection to OpenAI's Realtime API
+// Creates a short-lived session token for OpenAI's Realtime API.
+// The browser then connects to OpenAI directly with that token.
 export async function GET(request: NextRequest) {
-  try {
-    const openai = new OpenAI({
-      apiKey: process.env.OPENAI_API_KEY,
-    });
+  const uid = await getUidFromSession();
+  if (!uid) {
+    return NextResponse.json({ error: 'Please sign in to use voice interviews' }, { status: 401 });
+  }
 
-    // Get session token for Realtime API
+  if (!process.env.OPENAI_API_KEY) {
+    return NextResponse.json({ error: 'Voice interview is not configured' }, { status: 500 });
+  }
+
+  if (!(await consumeQuota(uid, 'voice', DAILY_LIMITS.voice))) {
+    return NextResponse.json(
+      { error: `Daily voice interview limit reached (${DAILY_LIMITS.voice}). Try again tomorrow.` },
+      { status: 429 }
+    );
+  }
+
+  try {
     const response = await fetch('https://api.openai.com/v1/realtime/sessions', {
       method: 'POST',
       headers: {
@@ -24,23 +36,16 @@ export async function GET(request: NextRequest) {
     if (!response.ok) {
       const error = await response.text();
       console.error('Realtime API error:', error);
-      return new Response(JSON.stringify({ error: 'Failed to create session' }), {
-        status: response.status,
-        headers: { 'Content-Type': 'application/json' },
-      });
+      return NextResponse.json({ error: 'Failed to create session' }, { status: response.status });
     }
 
     const data = await response.json();
-    
-    return new Response(JSON.stringify(data), {
-      status: 200,
-      headers: { 'Content-Type': 'application/json' },
-    });
+    return NextResponse.json(data);
   } catch (error: any) {
     console.error('Session creation error:', error);
-    return new Response(
-      JSON.stringify({ error: error.message || 'Failed to create session' }),
-      { status: 500, headers: { 'Content-Type': 'application/json' } }
+    return NextResponse.json(
+      { error: error.message || 'Failed to create session' },
+      { status: 500 }
     );
   }
 }

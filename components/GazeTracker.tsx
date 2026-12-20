@@ -4,8 +4,8 @@ import { Eye, EyeOff, AlertCircle, Wifi } from 'lucide-react';
 import { GazeMetrics } from '@/utils/useGazeTracking';
 
 interface GazeTrackerProps {
-  videoRef: React.RefObject<HTMLVideoElement>;
-  canvasRef: React.RefObject<HTMLCanvasElement>;
+  videoRef: React.RefObject<HTMLVideoElement | null>;
+  canvasRef: React.RefObject<HTMLCanvasElement | null>;
   metrics: GazeMetrics;
   isTracking: boolean;
   error: string | null;

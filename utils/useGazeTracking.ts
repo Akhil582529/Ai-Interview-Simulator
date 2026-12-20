@@ -23,8 +23,8 @@ interface UseGazeTrackingReturn {
   isTracking: boolean;
   metrics: GazeMetrics;
   snapshots: GazeSnapshot[];
-  videoRef: React.RefObject<HTMLVideoElement>;
-  canvasRef: React.RefObject<HTMLCanvasElement>;
+  videoRef: React.RefObject<HTMLVideoElement | null>;
+  canvasRef: React.RefObject<HTMLCanvasElement | null>;
   startTracking: () => Promise<void>;
   stopTracking: () => void;
   resetMetrics: () => void;

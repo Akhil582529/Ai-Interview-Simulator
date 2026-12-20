@@ -14,8 +14,10 @@ export async function getUidFromSession(): Promise<string | null> {
   }
 }
 
+export type QuotaKind = 'interviews' | 'feedback' | 'voice';
+
 /** Counts one use for today (UTC). Returns false if the daily limit is reached. */
-export async function consumeQuota(uid: string, kind: 'interviews' | 'feedback', limit: number): Promise<boolean> {
+export async function consumeQuota(uid: string, kind: QuotaKind, limit: number): Promise<boolean> {
   const day = new Date().toISOString().slice(0, 10);
   const ref = adminDb.collection('usage').doc(`${uid}_${day}`);
   return adminDb.runTransaction(async (tx) => {
@@ -27,4 +29,8 @@ export async function consumeQuota(uid: string, kind: 'interviews' | 'feedback',
   });
 }
 
-export const DAILY_LIMITS = { interviews: 10, feedback: 10 };
+export const DAILY_LIMITS: Record<QuotaKind, number> = {
+  interviews: 10,
+  feedback: 10,
+  voice: 3,
+};

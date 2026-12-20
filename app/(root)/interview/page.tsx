@@ -211,13 +211,15 @@ const Page = () => {
     }
   };
 
-  // For voice agent mode
+  // For voice agent mode: update the ref right away so finishInterview sees the latest answers
   const handleVoiceAnswerChange = (questionIndex: number, answer: string) => {
-    if (currentSession) {
-      const newAnswers = [...currentSession.answers];
-      newAnswers[questionIndex] = answer;
-      setCurrentSession({ ...currentSession, answers: newAnswers });
-    }
+    const s = currentSessionRef.current;
+    if (!s) return;
+    const newAnswers = [...s.answers];
+    newAnswers[questionIndex] = answer;
+    const updated = { ...s, answers: newAnswers };
+    currentSessionRef.current = updated;
+    setCurrentSession(updated);
   };
 
   const handleMicToggle = async () => {
