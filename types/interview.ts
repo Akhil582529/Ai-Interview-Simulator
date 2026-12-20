@@ -5,6 +5,8 @@ export interface Interview {
   skills: string;
   questions: string[];
   createdAt: Date;
+  jobDescription?: string;
+  questionType?: 'technical' | 'behavioural' | 'hybrid';
 }
 
 export interface InterviewSession {

@@ -30,6 +30,10 @@ interface HeaderProps {
   setExperience: (experience: string) => void;
   skills: string;
   setSkills: (skills: string) => void;
+  jobDescription: string;
+  setJobDescription: (v: string) => void;
+  questionType: string;
+  setQuestionType: (v: string) => void;
   onSave: () => void;
   loading: boolean;
   error: string | null;
@@ -44,6 +48,10 @@ export const Header: React.FC<HeaderProps> = ({
   setExperience,
   skills,
   setSkills,
+  jobDescription,
+  setJobDescription,
+  questionType,
+  setQuestionType,
   onSave,
   loading,
   error,
@@ -79,6 +87,10 @@ export const Header: React.FC<HeaderProps> = ({
               setExperience={setExperience}
               skills={skills}
               setSkills={setSkills}
+              jobDescription={jobDescription}
+              setJobDescription={setJobDescription}
+              questionType={questionType}
+              setQuestionType={setQuestionType}
               onSave={onSave}
               loading={loading}
               error={error}

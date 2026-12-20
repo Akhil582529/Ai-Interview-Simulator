@@ -15,6 +15,8 @@ const HomePage = () => {
   const [error, setError] = useState('');
   const [selectedJobTitle, setSelectedJobTitle] = useState('');
   const [isStartingInterview, setIsStartingInterview] = useState(false);
+  const [jobDescription, setJobDescription] = useState('');
+  const [questionType, setQuestionType] = useState('hybrid');
 
   const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
     const uploadedFile = event.target.files?.[0];
@@ -72,6 +74,8 @@ const HomePage = () => {
         skills: analysisResult?.extracted_skills?.join(', ') || '',
         isRecommended: true,
         autoCreate: true,
+        jobDescription,
+        questionType,
       };
 
       localStorage.setItem('pendingInterview', JSON.stringify(interviewData));
@@ -273,6 +277,25 @@ const HomePage = () => {
                   </div>
                 </div>
               )}
+
+              <div className="mb-6 space-y-3">
+                <textarea
+                  value={jobDescription}
+                  onChange={(e) => setJobDescription(e.target.value)}
+                  placeholder="Paste a job description (optional) for more targeted questions"
+                  maxLength={4000}
+                  className="w-full min-h-[100px] rounded-xl border border-gray-200 bg-white p-3 text-sm text-gray-900"
+                />
+                <select
+                  value={questionType}
+                  onChange={(e) => setQuestionType(e.target.value)}
+                  className="w-full rounded-xl border border-gray-200 bg-white p-3 text-sm text-gray-900"
+                >
+                  <option value="hybrid">Hybrid (technical + behavioural)</option>
+                  <option value="technical">Fully technical</option>
+                  <option value="behavioural">Behavioural only</option>
+                </select>
+              </div>
 
               <Button
                 onClick={() => selectedJobTitle && startInterviewWithJobTitle(selectedJobTitle)}

@@ -4,7 +4,18 @@ import { generateInterviewQuestions } from '@/utils/GeminiAIModal';
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const { role, experience, skills, isRecommended } = body;
+    const {
+      role,
+      experience,
+      skills,
+      isRecommended,
+      jobDescription,
+      questionType = 'hybrid',
+      questionCount = 8,
+    } = body;
+
+    const jd = (jobDescription ?? '').toString().trim().slice(0, 4000);
+    const count = Math.min(Math.max(Number(questionCount) || 8, 5), 12);
 
     // ✅ Check role first
     if (!role) {
@@ -14,8 +25,8 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // ✅ If not recommended, require more details
-    if (!isRecommended && (!experience || !skills)) {
+    // ✅ If not recommended and no job description, require more details
+    if (!isRecommended && !jd && (!experience || !skills)) {
       return NextResponse.json(
         { error: 'Experience and skills are required for custom interviews' },
         { status: 400 }
@@ -30,21 +41,22 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const typeInstructions: Record<string, string> = {
+      technical: 'All questions must be technical (concepts, problem solving, design, tools).',
+      behavioural: 'All questions must be behavioural or situational (teamwork, conflict, ownership, past projects).',
+      hybrid: 'Mix roughly 70% technical and 30% behavioural questions.',
+    };
+
     // ✅ Dynamic prompt
-    const prompt = isRecommended
-      ? `
-Generate 8-10 comprehensive interview questions for:
+    const prompt = `
+Generate exactly ${count} interview questions for:
 Role: ${role}
-Base the questions on common expectations for this role.
+${experience ? `Experience Level: ${experience}` : ''}
+${skills ? `Key Skills: ${skills}` : ''}
+${jd ? `Job Description (base the questions mainly on its requirements):\n"""\n${jd}\n"""` : isRecommended ? 'Base the questions on common expectations for this role.' : ''}
+${typeInstructions[questionType] ?? typeInstructions.hybrid}
 Dont include any other text just list down the questions
-      `
-      : `
-Generate 8-10 comprehensive interview questions for:
-Role: ${role}
-Experience Level: ${experience}
-Key Skills: ${skills}
-Dont include any other text just list down the questions
-      `;
+`;
 
     const questions = await generateInterviewQuestions(prompt);
 

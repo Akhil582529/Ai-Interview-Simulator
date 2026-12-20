@@ -1,18 +1,23 @@
 import { Interview } from '@/types/interview';
 
+export type QuestionType = 'technical' | 'behavioural' | 'hybrid';
+
 export const generateInterview = async (
   role: string,
   experience: string,
   skills: string,
-  isRecommended?: boolean
+  isRecommended?: boolean,
+  jobDescription?: string,
+  questionType: QuestionType = 'hybrid',
+  questionCount: number = 8
 ) => {
   const res = await fetch("/api/generate-interview", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ role, experience, skills, isRecommended }),
+    body: JSON.stringify({ role, experience, skills, isRecommended, jobDescription, questionType, questionCount }),
   });
   if (!res.ok) {
-    const errorData = await res.json();
+    const errorData = await res.json().catch(() => ({}));
     throw new Error(errorData.error || 'Failed to generate interview');
   }
   return res.json();
@@ -45,56 +50,27 @@ export const generateFeedback = async (
   answers: string[]
 ): Promise<{ feedback: string; structured: StructuredFeedback }> => {
 
-  const feedbackPrompt = `
-You are an expert technical interviewer. Evaluate the following interview and return ONLY valid JSON — no markdown, no explanation, no extra text.
-
-Role: ${interview.role}
-Experience Level: ${interview.experience}
-Skills: ${interview.skills}
-
-Questions and Answers:
-${interview.questions.map((q, i) =>
-  `Q${i + 1}: ${q}\nA${i + 1}: ${answers[i]?.trim() || 'No answer provided'}`
-).join('\n\n')}
-
-Return this exact JSON structure:
-{
-  "overallRating": <number 1-10>,
-  "overallSummary": "<2-3 sentence overall assessment>",
-  "totalQuestions": ${interview.questions.length},
-  "answeredWell": <count of questions answered well>,
-  "partialAnswers": <count of partially answered questions>,
-  "poorAnswers": <count of poorly answered questions>,
-  "unanswered": <count of unanswered questions>,
-  "strengths": ["<strength 1>", "<strength 2>", "<strength 3>"],
-  "improvements": ["<area to improve 1>", "<area to improve 2>", "<area to improve 3>"],
-  "tips": ["<actionable tip 1>", "<actionable tip 2>", "<actionable tip 3>"],
-  "questionBreakdown": [
-    {
-      "question": "<question text>",
-      "answer": "<answer text or 'No answer provided'>",
-      "status": "<one of: good | partial | poor | unanswered>",
-      "comment": "<one sentence specific feedback for this answer>"
-    }
-  ]
-}
-
-Rules:
-- status "good" = answered correctly and completely
-- status "partial" = answered but missing key points
-- status "poor" = answered incorrectly or very vaguely
-- status "unanswered" = no answer given
-- Be specific and constructive in comments
-- Return ONLY the JSON object, nothing else
-`;
-
+  // The server builds the prompt; the browser only sends the data to evaluate.
   const res = await fetch("/api/generate-feedback", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ prompt: feedbackPrompt }),
+    body: JSON.stringify({
+      interview: {
+        role: interview.role,
+        experience: interview.experience,
+        skills: interview.skills,
+        jobDescription: interview.jobDescription ?? '',
+        questionType: interview.questionType ?? 'hybrid',
+        questions: interview.questions,
+      },
+      answers,
+    }),
   });
 
-  if (!res.ok) throw new Error('Failed to generate feedback');
+  if (!res.ok) {
+    const errData = await res.json().catch(() => ({}));
+    throw new Error(errData.error || 'Failed to generate feedback');
+  }
 
   const data = await res.json();
 

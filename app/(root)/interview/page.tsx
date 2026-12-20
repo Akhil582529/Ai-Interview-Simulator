@@ -1,4 +1,7 @@
 "use client";
+import { auth } from '@/firebase/client';
+import { onAuthStateChanged } from 'firebase/auth';
+import { saveReport, getReports } from '@/services/interviewHistory';
 import React, { useState, useEffect, useRef } from "react";
 import { useSearchParams } from "next/navigation";
 import { useSpeechToText } from "@/utils/useSpeechToText";
@@ -17,6 +20,8 @@ import { Phone } from 'lucide-react';
 import { GazeMetrics } from '@/utils/useGazeTracking';
 import { StructuredFeedback } from '@/services/interviewService';
 
+type QuestionType = 'technical' | 'behavioural' | 'hybrid';
+
 const Page = () => {
   const searchParams = useSearchParams();
   const [role, setRole] = useState("");
@@ -28,13 +33,19 @@ const Page = () => {
   const [error, setError] = useState<string | null>(null);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [isAutoCreating, setIsAutoCreating] = useState(false);
-  
+
   const [currentSession, setCurrentSession] = useState<InterviewSession | null>(null);
   const [currentAnswer, setCurrentAnswer] = useState("");
   const [isGeneratingFeedback, setIsGeneratingFeedback] = useState(false);
   const [gazeReport, setGazeReport] = useState<GazeMetrics | null>(null);
   const [structuredFeedback, setStructuredFeedback] = useState<StructuredFeedback | null>(null);
-  
+
+  const [pastReports, setPastReports] = useState<any[]>([]);
+  const [viewingReport, setViewingReport] = useState<any | null>(null);
+
+  const [jobDescription, setJobDescription] = useState("");
+  const [questionType, setQuestionType] = useState<QuestionType>('hybrid');
+
   // Toggle between regular practice and voice agent
   const [useVoiceAgent, setUseVoiceAgent] = useState(false);
 
@@ -56,7 +67,7 @@ const Page = () => {
     resetTranscript,
   } = useSpeechToText();
 
-  // ── Fix: use refs so we always read the latest answer/session ───────────
+  // ── Use refs so we always read the latest answer/session ────────────────
   useEffect(() => {
     if (!transcript) return;
 
@@ -87,6 +98,17 @@ const Page = () => {
     }
   }, [searchParams]);
 
+  const loadReports = async (uid: string) => {
+    try { setPastReports(await getReports(uid)); } catch (e) { console.error(e); }
+  };
+
+  useEffect(() => {
+    const unsub = onAuthStateChanged(auth, (user) => {
+      if (user) loadReports(user.uid); else setPastReports([]);
+    });
+    return () => unsub();
+  }, []);
+
   const handleAutoCreateInterview = async () => {
     const pendingData = localStorage.getItem('pendingInterview');
     if (!pendingData) return;
@@ -94,14 +116,12 @@ const Page = () => {
     try {
       const data = JSON.parse(pendingData);
       setIsAutoCreating(true);
-      
+
       const result = await generateInterview(
-        data.role,
-        data.experience,
-        data.skills,
-        data.isRecommended
+        data.role, data.experience, data.skills, data.isRecommended,
+        data.jobDescription, data.questionType
       );
-      
+
       const questions = parseQuestionsFromText(result.questions);
 
       const newInterview: Interview = {
@@ -110,7 +130,9 @@ const Page = () => {
         experience: data.experience,
         skills: data.skills,
         questions,
-        createdAt: new Date()
+        createdAt: new Date(),
+        jobDescription: data.jobDescription ?? '',
+        questionType: data.questionType ?? 'hybrid',
       };
 
       setInterviews(prev => [newInterview, ...prev]);
@@ -126,16 +148,16 @@ const Page = () => {
   };
 
   const handleSave = async () => {
-    if (!role.trim() || !experience.trim() || !skills.trim()) {
-      setError('Please fill in all fields');
+    if (!role.trim() || (!jobDescription.trim() && (!experience.trim() || !skills.trim()))) {
+      setError('Enter the role plus either a job description, or experience and skills');
       return;
     }
 
     setLoading(true);
     setError(null);
-    
+
     try {
-      const data = await generateInterview(role, experience, skills);
+      const data = await generateInterview(role, experience, skills, false, jobDescription, questionType);
       const questions = parseQuestionsFromText(data.questions);
 
       const newInterview: Interview = {
@@ -144,7 +166,9 @@ const Page = () => {
         experience,
         skills,
         questions,
-        createdAt: new Date()
+        createdAt: new Date(),
+        jobDescription,
+        questionType,
       };
 
       setInterviews(prev => [newInterview, ...prev]);
@@ -152,6 +176,8 @@ const Page = () => {
       setRole("");
       setExperience("");
       setSkills("");
+      setJobDescription("");
+      setQuestionType('hybrid');
       setIsDialogOpen(false);
       setError(null);
     } catch (err) {
@@ -231,6 +257,25 @@ const Page = () => {
     try {
       const data = await generateFeedback(selectedInterview, latestSession.answers);
       setStructuredFeedback(data.structured);
+      try {
+        if (auth.currentUser) {
+          await saveReport(auth.currentUser.uid, {
+            interviewId: selectedInterview.id,
+            role: selectedInterview.role,
+            experience: selectedInterview.experience,
+            skills: selectedInterview.skills,
+            questions: selectedInterview.questions,
+            jobDescription: selectedInterview.jobDescription ?? '',
+            questionType: selectedInterview.questionType ?? 'hybrid',
+            feedback: data.feedback,
+            structured: data.structured,
+            gazeReport,
+          });
+          loadReports(auth.currentUser.uid);
+        }
+      } catch (e) {
+        console.error('Saving report failed', e);
+      }
       setCurrentSession({
         ...latestSession,
         feedback: data.feedback,
@@ -263,6 +308,30 @@ const Page = () => {
 
   // Loading screen
   if (isAutoCreating) return <LoadingScreen />;
+
+  // Viewing a saved report
+  if (viewingReport) {
+    const asInterview: Interview = {
+      id: viewingReport.interviewId ?? viewingReport.id,
+      role: viewingReport.role,
+      experience: viewingReport.experience,
+      skills: viewingReport.skills,
+      questions: viewingReport.questions,
+      createdAt: new Date(),
+      jobDescription: viewingReport.jobDescription ?? '',
+      questionType: viewingReport.questionType ?? 'hybrid',
+    };
+    return (
+      <FeedbackScreen
+        interview={asInterview}
+        feedback={viewingReport.feedback ?? ''}
+        structured={viewingReport.structured}
+        gazeReport={viewingReport.gazeReport ?? undefined}
+        onExit={() => setViewingReport(null)}
+        onPracticeAgain={() => { setViewingReport(null); startPracticeInterview(asInterview, false); }}
+      />
+    );
+  }
 
   // Practice mode
   if (currentSession && selectedInterview) {
@@ -310,7 +379,7 @@ const Page = () => {
       />
     );
   }
-  
+
   // Main view
   return (
     <div className="min-h-screen bg-gradient-to-br from-indigo-50 via-white to-purple-50">
@@ -326,8 +395,12 @@ const Page = () => {
         onSave={handleSave}
         loading={loading}
         error={error}
+        jobDescription={jobDescription}
+        setJobDescription={setJobDescription}
+        questionType={questionType}
+        setQuestionType={(v) => setQuestionType(v as QuestionType)}
       />
-      
+
       <div className="container mx-auto px-4 py-8">
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div className="lg:col-span-1">
@@ -348,7 +421,7 @@ const Page = () => {
                   onStartPractice={() => startPracticeInterview(selectedInterview, false)}
                   onCreateNew={() => setIsDialogOpen(true)}
                 />
-                
+
                 <div className="bg-gradient-to-r from-purple-600 to-pink-600 rounded-2xl p-6 text-white shadow-xl">
                   <div className="flex flex-col md:flex-row items-start justify-between gap-4">
                     <div className="flex-1">
@@ -384,6 +457,31 @@ const Page = () => {
             )}
           </div>
         </div>
+
+        {pastReports.length > 0 && (
+          <div className="mt-8 bg-white rounded-2xl shadow-xl p-6">
+            <h3 className="text-xl font-bold text-gray-900 mb-4">Past Interviews</h3>
+            <div className="space-y-2">
+              {pastReports.map(r => (
+                <button
+                  key={r.id}
+                  onClick={() => setViewingReport(r)}
+                  className="w-full flex items-center justify-between rounded-xl border border-gray-200 p-4 hover:bg-gray-50 text-left"
+                >
+                  <div>
+                    <p className="font-semibold text-gray-900">{r.role}</p>
+                    <p className="text-xs text-gray-500">
+                      {r.createdAt?.toDate ? r.createdAt.toDate().toLocaleString() : 'Recent'}
+                    </p>
+                  </div>
+                  <span className="text-sm font-bold text-indigo-600">
+                    {r.structured ? `${r.structured.overallRating}/10` : '—'}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
 
       <footer className="bg-white/80 backdrop-blur-md border-t border-gray-100 mt-16">

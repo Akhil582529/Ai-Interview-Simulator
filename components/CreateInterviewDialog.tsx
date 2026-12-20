@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Plus, Briefcase, Clock, Code, Lightbulb, Loader2, Target } from "lucide-react";
+import { Plus, Briefcase, Clock, Code, Lightbulb, Loader2, Target, FileText } from "lucide-react";
 
 interface CreateInterviewDialogProps {
   isOpen: boolean;
@@ -21,6 +21,10 @@ interface CreateInterviewDialogProps {
   setExperience: (experience: string) => void;
   skills: string;
   setSkills: (skills: string) => void;
+  jobDescription: string;
+  setJobDescription: (v: string) => void;
+  questionType: string;
+  setQuestionType: (v: string) => void;
   onSave: () => void;
   loading: boolean;
   error: string | null;
@@ -35,6 +39,10 @@ export const CreateInterviewDialog: React.FC<CreateInterviewDialogProps> = ({
   setExperience,
   skills,
   setSkills,
+  jobDescription,
+  setJobDescription,
+  questionType,
+  setQuestionType,
   onSave,
   loading,
   error,
@@ -48,7 +56,7 @@ export const CreateInterviewDialog: React.FC<CreateInterviewDialogProps> = ({
           <span className="sm:hidden">New</span>
         </Button>
       </DialogTrigger>
-      <DialogContent className="sm:max-w-lg bg-white border-gray-200">
+      <DialogContent className="sm:max-w-lg bg-white border-gray-200 max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center text-xl font-bold text-gray-900">
             <Target className="h-6 w-6 text-indigo-600 mr-2" />
@@ -101,9 +109,43 @@ export const CreateInterviewDialog: React.FC<CreateInterviewDialogProps> = ({
             />
             <p className="text-xs text-gray-500">Separate skills with commas</p>
           </div>
+          <div className="space-y-2">
+            <Label htmlFor="jd" className="flex items-center text-gray-900 font-semibold">
+              <FileText className="h-4 w-4 text-indigo-600 mr-2" />
+              Job Description
+              <span className="ml-2 text-xs font-normal text-gray-500">(optional, recommended)</span>
+            </Label>
+            <Textarea
+              id="jd"
+              value={jobDescription}
+              onChange={(e) => setJobDescription(e.target.value)}
+              placeholder="Paste the job description here. Questions will be based on it."
+              className="bg-white text-gray-900 border-2 border-gray-200 focus:border-indigo-500 focus:ring-indigo-500 min-h-[120px]"
+              maxLength={4000}
+            />
+            <p className="text-xs text-gray-500">
+              With a job description, experience and skills become optional.
+            </p>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="qtype" className="flex items-center text-gray-900 font-semibold">
+              <Target className="h-4 w-4 text-indigo-600 mr-2" />
+              Question Type
+            </Label>
+            <select
+              id="qtype"
+              value={questionType}
+              onChange={(e) => setQuestionType(e.target.value)}
+              className="w-full rounded-md bg-white text-gray-900 border-2 border-gray-200 px-3 py-2 focus:border-indigo-500 focus:outline-none"
+            >
+              <option value="hybrid">Hybrid (technical + behavioural)</option>
+              <option value="technical">Fully technical</option>
+              <option value="behavioural">Behavioural only</option>
+            </select>
+          </div>
         </div>
         <div className="flex justify-end gap-3">
-          <Button 
+          <Button
             onClick={() => onOpenChange(false)}
             disabled={loading}
             className="bg-white hover:bg-gray-50 text-gray-900 border-2 border-gray-200 font-semibold"
