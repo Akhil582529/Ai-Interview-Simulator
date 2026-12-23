@@ -1,6 +1,6 @@
-import { Interview } from '@/types/interview';
+import { Interview, QuestionType, Difficulty } from '@/types/interview';
 
-export type QuestionType = 'technical' | 'behavioural' | 'hybrid';
+export type { QuestionType, Difficulty };
 
 export const generateInterview = async (
   role: string,
@@ -9,12 +9,22 @@ export const generateInterview = async (
   isRecommended?: boolean,
   jobDescription?: string,
   questionType: QuestionType = 'hybrid',
-  questionCount: number = 8
+  questionCount: number = 8,
+  difficulty: Difficulty = 'auto'
 ) => {
   const res = await fetch("/api/generate-interview", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ role, experience, skills, isRecommended, jobDescription, questionType, questionCount }),
+    body: JSON.stringify({
+      role,
+      experience,
+      skills,
+      isRecommended,
+      jobDescription,
+      questionType,
+      questionCount,
+      difficulty,
+    }),
   });
   if (!res.ok) {
     const errorData = await res.json().catch(() => ({}));
@@ -61,6 +71,7 @@ export const generateFeedback = async (
         skills: interview.skills,
         jobDescription: interview.jobDescription ?? '',
         questionType: interview.questionType ?? 'hybrid',
+        difficulty: interview.difficulty ?? 'auto',
         questions: interview.questions,
       },
       answers,

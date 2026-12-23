@@ -48,6 +48,7 @@ Role: ${clip(interview.role, 200)}
 Experience Level: ${clip(interview.experience, 200) || 'Not specified'}
 Skills: ${clip(interview.skills, 1000) || 'Not specified'}
 Question Type: ${clip(interview.questionType, 20) || 'hybrid'}
+Difficulty: ${clip(interview.difficulty, 10) || 'auto'} (calibrate your expectations to this level)
 ${jd ? `Job Description (judge the answers against what this role needs):\n"""\n${jd}\n"""` : ''}
 
 Questions and Answers:

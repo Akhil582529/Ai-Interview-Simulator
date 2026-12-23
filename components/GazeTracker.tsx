@@ -1,6 +1,6 @@
 'use client';
-import React from 'react';
-import { Eye, EyeOff, AlertCircle, Wifi } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { EyeOff, AlertCircle } from 'lucide-react';
 import { GazeMetrics } from '@/utils/useGazeTracking';
 
 interface GazeTrackerProps {
@@ -11,13 +11,8 @@ interface GazeTrackerProps {
   error: string | null;
 }
 
-const poseLabel: Record<string, string> = {
-  center: '✅ Looking at screen',
-  up:     '🙂 Slightly up',
-  left:   '👈 Looking left',
-  right:  '👉 Looking right',
-  down:   '👇 Looking down',
-};
+// How long the candidate must look away before the popup appears
+const WARNING_DELAY_MS = 2000;
 
 export const GazeTracker: React.FC<GazeTrackerProps> = ({
   videoRef,
@@ -26,104 +21,50 @@ export const GazeTracker: React.FC<GazeTrackerProps> = ({
   isTracking,
   error,
 }) => {
-  const attentionColor =
-    metrics.attentionScore >= 80
-      ? 'text-green-400'
-      : metrics.attentionScore >= 60
-      ? 'text-yellow-400'
-      : 'text-red-400';
+  const [showWarning, setShowWarning] = useState(false);
+  const isAway = isTracking && !metrics.isOnScreen;
 
-  const ringColor =
-    metrics.isOnScreen ? 'ring-green-400' : 'ring-red-400';
+  useEffect(() => {
+    if (!isAway) {
+      setShowWarning(false);
+      return;
+    }
+    const timer = setTimeout(() => setShowWarning(true), WARNING_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [isAway]);
 
   return (
-    <div className="flex flex-col gap-3">
-      {/* ── Video feed ── */}
-      <div className={`relative rounded-2xl overflow-hidden bg-black ring-2 ${ringColor} transition-all duration-300 shadow-lg`}
-           style={{ width: 220, height: 165 }}>
-        <video
-          ref={videoRef}
-          autoPlay
-          muted
-          playsInline
-          className="w-full h-full object-cover scale-x-[-1]"  // mirror
-        />
-        <canvas
-          ref={canvasRef}
-          className="absolute inset-0 w-full h-full scale-x-[-1] pointer-events-none"
-        />
+    <>
+      {/* Hidden but still rendered: face tracking needs a live video element */}
+      <div aria-hidden="true" className="pointer-events-none fixed left-0 top-0 h-px w-px overflow-hidden opacity-0">
+        <video ref={videoRef} autoPlay muted playsInline />
+        <canvas ref={canvasRef} />
+      </div>
 
-        {/* Status badge */}
-        <div className={`absolute top-2 left-2 flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold backdrop-blur-sm
-          ${metrics.isOnScreen ? 'bg-green-500/80 text-white' : 'bg-red-500/80 text-white'}`}>
-          {metrics.isOnScreen ? <Eye className="w-3 h-3" /> : <EyeOff className="w-3 h-3" />}
-          {metrics.isOnScreen ? 'On Screen' : 'Off Screen'}
-        </div>
-
-        {/* Recording dot */}
-        {isTracking && (
-          <div className="absolute top-2 right-2 flex items-center gap-1">
-            <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse" />
-          </div>
-        )}
-
-        {/* Not tracking overlay */}
-        {!isTracking && (
-          <div className="absolute inset-0 flex items-center justify-center bg-black/60">
-            <p className="text-white text-xs text-center px-2">Camera off</p>
+      {/* Off-screen popup */}
+      <div aria-live="polite" className="pointer-events-none fixed inset-x-0 top-6 z-[100] flex justify-center px-4">
+        {showWarning && (
+          <div className="flex items-center gap-3 rounded-2xl bg-red-600 px-5 py-3 text-white shadow-2xl">
+            <EyeOff className="h-5 w-5 flex-shrink-0" />
+            <p className="text-sm font-semibold">You’re looking off screen. Look back at the interview.</p>
           </div>
         )}
       </div>
 
-      {/* ── Live stats ── */}
+      {/* Small notice so the candidate knows the camera is in use */}
       {isTracking && (
-        <div className="bg-gray-900/80 backdrop-blur-sm rounded-xl p-3 space-y-2 text-xs w-[220px]">
-          {/* Attention score */}
-          <div className="flex items-center justify-between">
-            <span className="text-gray-400">Attention</span>
-            <span className={`font-bold text-sm ${attentionColor}`}>
-              {metrics.attentionScore}%
-            </span>
-          </div>
-          <div className="w-full bg-gray-700 rounded-full h-1.5">
-            <div
-              className={`h-1.5 rounded-full transition-all duration-500 ${
-                metrics.attentionScore >= 80 ? 'bg-green-400' :
-                metrics.attentionScore >= 60 ? 'bg-yellow-400' : 'bg-red-400'
-              }`}
-              style={{ width: `${metrics.attentionScore}%` }}
-            />
-          </div>
-
-          {/* Head pose */}
-          <div className="flex items-center justify-between">
-            <span className="text-gray-400">Gaze</span>
-            <span className="text-white font-medium">
-              {poseLabel[metrics.headPose] ?? metrics.headPose}
-            </span>
-          </div>
-
-          {/* Look-away count */}
-          <div className="flex items-center justify-between">
-            <span className="text-gray-400">Looked away</span>
-            <span className="text-white font-medium">{metrics.lookAwayCount}×</span>
-          </div>
-
-          {/* Blink count */}
-          <div className="flex items-center justify-between">
-            <span className="text-gray-400">Blinks</span>
-            <span className="text-white font-medium">{metrics.blinkCount}</span>
-          </div>
+        <div className="fixed bottom-4 right-4 z-[100] flex items-center gap-2 rounded-full bg-gray-900/80 px-3 py-1.5 text-xs text-white">
+          <span className="h-2 w-2 rounded-full bg-red-500" />
+          Camera on
         </div>
       )}
 
-      {/* Error */}
       {error && (
-        <div className="flex items-start gap-2 bg-red-50 border border-red-200 rounded-xl p-3 text-xs text-red-700 w-[220px]">
-          <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" />
-          {error}
+        <div role="alert" className="fixed bottom-4 left-1/2 z-[100] flex max-w-sm -translate-x-1/2 items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700 shadow-lg">
+          <AlertCircle className="mt-0.5 h-4 w-4 flex-shrink-0" />
+          Camera tracking failed: {error}
         </div>
       )}
-    </div>
+    </>
   );
 };

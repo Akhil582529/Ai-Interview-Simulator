@@ -1,28 +1,33 @@
 "use client";
 import { auth } from '@/firebase/client';
 import { onAuthStateChanged } from 'firebase/auth';
-import { saveReport, getReports } from '@/services/interviewHistory';
-import React, { useState, useEffect, useRef } from "react";
-import { useSearchParams } from "next/navigation";
+import { saveReport, getReports, saveInterview, getInterviews, deleteInterview } from '@/services/interviewHistory';
+import React, { Suspense, useState, useEffect, useRef } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useSpeechToText } from "@/utils/useSpeechToText";
-import { Interview, InterviewSession } from '@/types/interview';
+import { Interview, InterviewSession, QuestionType, Difficulty } from '@/types/interview';
 import { parseQuestionsFromText } from '@/utils/interviewHelpers';
 import { generateInterview, generateFeedback } from '@/services/interviewService';
 import { Header } from '@/components/Header';
 import { InterviewList } from '@/components/InterviewList';
 import { InterviewDetails } from '@/components/InterviewDetails';
 import { PracticeMode } from '@/components/PracticeMode';
-import { VoiceAgentInterview } from '@/components/VoiceAgentInterview';
 import { FeedbackScreen } from '@/components/FeedbackScreen';
 import { LoadingScreen } from '@/components/LoadingScreen';
-import { Button } from '@/components/ui/button';
-import { Phone } from 'lucide-react';
+import { FadeIn } from '@/components/FadeIn';
 import { GazeMetrics } from '@/utils/useGazeTracking';
 import { StructuredFeedback } from '@/services/interviewService';
+import { APP_NAME } from '@/constants/site';
 
-type QuestionType = 'technical' | 'behavioural' | 'hybrid';
+const scorePill = (n: number) =>
+  n >= 7
+    ? 'bg-emerald-50 text-emerald-700'
+    : n >= 5
+    ? 'bg-amber-50 text-amber-700'
+    : 'bg-rose-50 text-rose-700';
 
-const Page = () => {
+const InterviewPage = () => {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const [role, setRole] = useState("");
   const [experience, setExperience] = useState("");
@@ -45,9 +50,11 @@ const Page = () => {
 
   const [jobDescription, setJobDescription] = useState("");
   const [questionType, setQuestionType] = useState<QuestionType>('hybrid');
+  const [difficulty, setDifficulty] = useState<Difficulty>('auto');
+  const [questionCount, setQuestionCount] = useState(8);
 
-  // Toggle between regular practice and voice agent
-  const [useVoiceAgent, setUseVoiceAgent] = useState(false);
+  // Makes sure the auto-create flow only runs once (React dev mode runs effects twice)
+  const autoCreateStarted = useRef(false);
 
   // ── Refs to avoid stale closures in transcript handler ──────────────────
   const currentAnswerRef = useRef(currentAnswer);
@@ -92,8 +99,8 @@ const Page = () => {
   }, [transcript]);
 
   useEffect(() => {
-    const autoCreate = searchParams.get('autoCreate');
-    if (autoCreate === 'true') {
+    if (searchParams.get('autoCreate') === 'true' && !autoCreateStarted.current) {
+      autoCreateStarted.current = true;
       handleAutoCreateInterview();
     }
   }, [searchParams]);
@@ -102,46 +109,105 @@ const Page = () => {
     try { setPastReports(await getReports(uid)); } catch (e) { console.error(e); }
   };
 
+  // Load saved interviews and merge with any created during this session
+  const loadInterviews = async (uid: string) => {
+    try {
+      const saved = await getInterviews(uid);
+      setInterviews(prev => {
+        const savedIds = new Set(saved.map(i => i.id));
+        const unsaved = prev.filter(p => !savedIds.has(p.id));
+        return [...unsaved, ...saved].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+      });
+    } catch (e) {
+      console.error('Loading interviews failed', e);
+    }
+  };
+
+  // Save a newly created interview (does not block the UI if it fails)
+  const persistInterview = async (interview: Interview) => {
+    try {
+      if (auth.currentUser) await saveInterview(auth.currentUser.uid, interview);
+    } catch (e) {
+      console.error('Saving interview failed', e);
+    }
+  };
+
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, (user) => {
-      if (user) loadReports(user.uid); else setPastReports([]);
+      if (user) {
+        loadReports(user.uid);
+        loadInterviews(user.uid);
+      } else {
+        setPastReports([]);
+        setInterviews([]);
+      }
     });
     return () => unsub();
   }, []);
 
   const handleAutoCreateInterview = async () => {
     const pendingData = localStorage.getItem('pendingInterview');
-    if (!pendingData) return;
+    if (!pendingData) {
+      router.replace('/interview');
+      return;
+    }
 
+    let data: any = null;
     try {
-      const data = JSON.parse(pendingData);
+      data = JSON.parse(pendingData);
       setIsAutoCreating(true);
 
       const result = await generateInterview(
-        data.role, data.experience, data.skills, data.isRecommended,
-        data.jobDescription, data.questionType
+        data.role,
+        data.experience ?? '',
+        data.skills ?? '',
+        data.isRecommended,
+        data.jobDescription,
+        data.questionType ?? 'hybrid',
+        Number(data.questionCount) || 8,
+        data.difficulty ?? 'auto'
       );
 
       const questions = parseQuestionsFromText(result.questions);
+      if (!questions.length) {
+        throw new Error('The AI did not return any questions. Please try again.');
+      }
 
       const newInterview: Interview = {
         id: Date.now().toString(),
         role: data.role,
-        experience: data.experience,
-        skills: data.skills,
+        experience: data.experience ?? '',
+        skills: data.skills ?? '',
         questions,
         createdAt: new Date(),
         jobDescription: data.jobDescription ?? '',
         questionType: data.questionType ?? 'hybrid',
+        difficulty: data.difficulty ?? 'auto',
       };
 
+      localStorage.removeItem('pendingInterview');
       setInterviews(prev => [newInterview, ...prev]);
       setSelectedInterview(newInterview);
-      startPracticeInterview(newInterview, false);
-      localStorage.removeItem('pendingInterview');
+      persistInterview(newInterview);
+      startPracticeInterview(newInterview);
+      router.replace('/interview');
     } catch (err) {
       console.error('Auto-create error:', err);
-      setError('Failed to create interview automatically');
+      localStorage.removeItem('pendingInterview');
+
+      // Put the user's choices back in the dialog and show the real error there
+      if (data) {
+        setRole(data.role ?? '');
+        setExperience(data.experience ?? '');
+        setSkills(data.skills ?? '');
+        setJobDescription(data.jobDescription ?? '');
+        setQuestionType(data.questionType ?? 'hybrid');
+        setDifficulty(data.difficulty ?? 'auto');
+        setQuestionCount(Number(data.questionCount) || 8);
+      }
+      setError(err instanceof Error ? err.message : 'Failed to create the interview. Please try again.');
+      setIsDialogOpen(true);
+      router.replace('/interview');
     } finally {
       setIsAutoCreating(false);
     }
@@ -157,8 +223,13 @@ const Page = () => {
     setError(null);
 
     try {
-      const data = await generateInterview(role, experience, skills, false, jobDescription, questionType);
+      const data = await generateInterview(
+        role, experience, skills, false, jobDescription, questionType, questionCount, difficulty
+      );
       const questions = parseQuestionsFromText(data.questions);
+      if (!questions.length) {
+        throw new Error('The AI did not return any questions. Please try again.');
+      }
 
       const newInterview: Interview = {
         id: Date.now().toString(),
@@ -169,15 +240,19 @@ const Page = () => {
         createdAt: new Date(),
         jobDescription,
         questionType,
+        difficulty,
       };
 
       setInterviews(prev => [newInterview, ...prev]);
       setSelectedInterview(newInterview);
+      persistInterview(newInterview);
       setRole("");
       setExperience("");
       setSkills("");
       setJobDescription("");
       setQuestionType('hybrid');
+      setDifficulty('auto');
+      setQuestionCount(8);
       setIsDialogOpen(false);
       setError(null);
     } catch (err) {
@@ -188,8 +263,7 @@ const Page = () => {
     }
   };
 
-  const startPracticeInterview = (interview: Interview, voiceMode: boolean = false) => {
-    setUseVoiceAgent(voiceMode);
+  const startPracticeInterview = (interview: Interview) => {
     setStructuredFeedback(null);
     setGazeReport(null);
     setCurrentSession({
@@ -209,17 +283,6 @@ const Page = () => {
       newAnswers[currentSessionRef.current.currentQuestionIndex] = value;
       setCurrentSession({ ...currentSessionRef.current, answers: newAnswers });
     }
-  };
-
-  // For voice agent mode: update the ref right away so finishInterview sees the latest answers
-  const handleVoiceAnswerChange = (questionIndex: number, answer: string) => {
-    const s = currentSessionRef.current;
-    if (!s) return;
-    const newAnswers = [...s.answers];
-    newAnswers[questionIndex] = answer;
-    const updated = { ...s, answers: newAnswers };
-    currentSessionRef.current = updated;
-    setCurrentSession(updated);
   };
 
   const handleMicToggle = async () => {
@@ -269,6 +332,7 @@ const Page = () => {
             questions: selectedInterview.questions,
             jobDescription: selectedInterview.jobDescription ?? '',
             questionType: selectedInterview.questionType ?? 'hybrid',
+            difficulty: selectedInterview.difficulty ?? 'auto',
             feedback: data.feedback,
             structured: data.structured,
             gazeReport,
@@ -297,7 +361,6 @@ const Page = () => {
   const exitPracticeMode = () => {
     setCurrentSession(null);
     setCurrentAnswer("");
-    setUseVoiceAgent(false);
     setGazeReport(null);
     setStructuredFeedback(null);
     if (isRecording) stopRecording();
@@ -306,6 +369,14 @@ const Page = () => {
   const handleDeleteInterview = (id: string) => {
     setInterviews(prev => prev.filter(interview => interview.id !== id));
     if (selectedInterview?.id === id) setSelectedInterview(null);
+    if (auth.currentUser) {
+      deleteInterview(auth.currentUser.uid, id).catch(e => console.error('Deleting interview failed', e));
+    }
+  };
+
+  const openCreateDialog = () => {
+    setError(null);
+    setIsDialogOpen(true);
   };
 
   // Loading screen
@@ -322,6 +393,7 @@ const Page = () => {
       createdAt: new Date(),
       jobDescription: viewingReport.jobDescription ?? '',
       questionType: viewingReport.questionType ?? 'hybrid',
+      difficulty: viewingReport.difficulty ?? 'auto',
     };
     return (
       <FeedbackScreen
@@ -330,7 +402,7 @@ const Page = () => {
         structured={viewingReport.structured}
         gazeReport={viewingReport.gazeReport ?? undefined}
         onExit={() => setViewingReport(null)}
-        onPracticeAgain={() => { setViewingReport(null); startPracticeInterview(asInterview, false); }}
+        onPracticeAgain={() => { setViewingReport(null); startPracticeInterview(asInterview); }}
       />
     );
   }
@@ -344,20 +416,8 @@ const Page = () => {
           feedback={currentSession.feedback}
           structured={structuredFeedback ?? undefined}
           onExit={exitPracticeMode}
-          onPracticeAgain={() => startPracticeInterview(selectedInterview, false)}
+          onPracticeAgain={() => startPracticeInterview(selectedInterview)}
           gazeReport={gazeReport ?? undefined}
-        />
-      );
-    }
-
-    if (useVoiceAgent) {
-      return (
-        <VoiceAgentInterview
-          interview={selectedInterview}
-          session={currentSession}
-          onAnswerChange={handleVoiceAnswerChange}
-          onFinish={finishInterview}
-          onExit={exitPracticeMode}
         />
       );
     }
@@ -384,10 +444,13 @@ const Page = () => {
 
   // Main view
   return (
-    <div className="min-h-screen bg-gradient-to-br from-indigo-50 via-white to-purple-50">
+    <div className="min-h-screen bg-gradient-to-b from-indigo-50/60 via-white to-white">
       <Header
         isDialogOpen={isDialogOpen}
-        onDialogChange={setIsDialogOpen}
+        onDialogChange={(open) => {
+          if (open) setError(null);
+          setIsDialogOpen(open);
+        }}
         role={role}
         setRole={setRole}
         experience={experience}
@@ -400,101 +463,89 @@ const Page = () => {
         jobDescription={jobDescription}
         setJobDescription={setJobDescription}
         questionType={questionType}
-        setQuestionType={(v) => setQuestionType(v as QuestionType)}
+        setQuestionType={setQuestionType}
+        difficulty={difficulty}
+        setDifficulty={setDifficulty}
+        questionCount={questionCount}
+        setQuestionCount={setQuestionCount}
       />
 
-      <div className="container mx-auto px-4 py-8">
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <div className="lg:col-span-1">
+      <main className="container mx-auto px-4 py-8 md:py-10">
+        <FadeIn>
+          <div className="mb-8">
+            <h2 className="text-2xl font-bold text-gray-900 md:text-3xl">Your interviews</h2>
+            <p className="mt-1 text-gray-600">
+              Pick an interview to practise, or create a new one for a specific role.
+            </p>
+          </div>
+        </FadeIn>
+
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+          <FadeIn className="lg:col-span-1">
             <InterviewList
               interviews={interviews}
               selectedInterview={selectedInterview}
               onSelectInterview={setSelectedInterview}
               onDeleteInterview={handleDeleteInterview}
-              onStartPractice={(interview) => startPracticeInterview(interview, false)}
+              onStartPractice={startPracticeInterview}
             />
-          </div>
+          </FadeIn>
 
-          <div className="lg:col-span-2">
-            {selectedInterview ? (
-              <div className="space-y-4">
-                <InterviewDetails
-                  interview={selectedInterview}
-                  onStartPractice={() => startPracticeInterview(selectedInterview, false)}
-                  onCreateNew={() => setIsDialogOpen(true)}
-                />
-
-                <div className="bg-gradient-to-r from-purple-600 to-pink-600 rounded-2xl p-6 text-white shadow-xl">
-                  <div className="flex flex-col md:flex-row items-start justify-between gap-4">
-                    <div className="flex-1">
-                      <h3 className="text-xl font-bold mb-2 flex items-center">
-                        <Phone className="h-6 w-6 mr-2" />
-                        AI Voice Interview
-                      </h3>
-                      <p className="text-purple-100 mb-4">
-                        Have a real conversation with an AI interviewer! Practice speaking naturally and get real-time feedback.
-                      </p>
-                      <ul className="space-y-2 text-sm text-purple-100">
-                        <li className="flex items-center"><span className="mr-2">✓</span> Natural voice conversation</li>
-                        <li className="flex items-center"><span className="mr-2">✓</span> Real-time interaction</li>
-                        <li className="flex items-center"><span className="mr-2">✓</span> Practice verbal communication</li>
-                      </ul>
-                    </div>
-                    <Button
-                      onClick={() => startPracticeInterview(selectedInterview, true)}
-                      className="bg-white text-purple-600 hover:bg-purple-50 shadow-lg font-bold py-6 px-6"
-                    >
-                      <Phone className="h-5 w-5 mr-2" />
-                      Start Voice Interview
-                    </Button>
-                  </div>
-                </div>
-              </div>
-            ) : (
-              <InterviewDetails
-                interview={null}
-                onStartPractice={() => {}}
-                onCreateNew={() => setIsDialogOpen(true)}
-              />
-            )}
-          </div>
+          <FadeIn delay={100} className="lg:col-span-2">
+            <InterviewDetails
+              interview={selectedInterview}
+              onStartPractice={() => { if (selectedInterview) startPracticeInterview(selectedInterview); }}
+              onCreateNew={openCreateDialog}
+            />
+          </FadeIn>
         </div>
 
         {pastReports.length > 0 && (
-          <div className="mt-8 bg-white rounded-2xl shadow-xl p-6">
-            <h3 className="text-xl font-bold text-gray-900 mb-4">Past Interviews</h3>
-            <div className="space-y-2">
-              {pastReports.map(r => (
-                <button
-                  key={r.id}
-                  onClick={() => setViewingReport(r)}
-                  className="w-full flex items-center justify-between rounded-xl border border-gray-200 p-4 hover:bg-gray-50 text-left"
-                >
-                  <div>
-                    <p className="font-semibold text-gray-900">{r.role}</p>
-                    <p className="text-xs text-gray-500">
-                      {r.createdAt?.toDate ? r.createdAt.toDate().toLocaleString() : 'Recent'}
-                    </p>
-                  </div>
-                  <span className="text-sm font-bold text-indigo-600">
-                    {r.structured ? `${r.structured.overallRating}/10` : '—'}
-                  </span>
-                </button>
-              ))}
+          <FadeIn>
+            <div className="mt-10 rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
+              <h3 className="text-xl font-bold text-gray-900">Past interviews</h3>
+              <p className="mb-4 text-sm text-gray-600">Open any report to review your feedback.</p>
+              <div className="space-y-2">
+                {pastReports.map(r => (
+                  <button
+                    key={r.id}
+                    onClick={() => setViewingReport(r)}
+                    className="flex w-full items-center justify-between rounded-xl border border-gray-200 p-4 text-left transition-colors hover:border-indigo-200 hover:bg-indigo-50/40"
+                  >
+                    <div>
+                      <p className="font-semibold text-gray-900">{r.role}</p>
+                      <p className="text-xs text-gray-500">
+                        {r.createdAt?.toDate ? r.createdAt.toDate().toLocaleString() : 'Recent'}
+                      </p>
+                    </div>
+                    {r.structured ? (
+                      <span className={`rounded-full px-3 py-1 text-sm font-bold ${scorePill(r.structured.overallRating)}`}>
+                        {r.structured.overallRating}/10
+                      </span>
+                    ) : (
+                      <span className="text-sm text-gray-400">—</span>
+                    )}
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>
+          </FadeIn>
         )}
-      </div>
+      </main>
 
-      <footer className="bg-white/80 backdrop-blur-md border-t border-gray-100 mt-16">
-        <div className="container mx-auto px-4 py-6">
-          <p className="text-center text-sm text-gray-600">
-            AI Interview Generator • Practice makes perfect! ✨
-          </p>
+      <footer className="mt-16 border-t border-gray-100 bg-gray-50/60">
+        <div className="container mx-auto px-4 py-6 text-center text-sm text-gray-500">
+          {APP_NAME} · Practise today, interview with confidence.
         </div>
       </footer>
     </div>
   );
 };
 
-export default Page;
+export default function Page() {
+  return (
+    <Suspense fallback={<LoadingScreen />}>
+      <InterviewPage />
+    </Suspense>
+  );
+}

@@ -1,3 +1,6 @@
+export type QuestionType = 'technical' | 'behavioural' | 'hybrid';
+export type Difficulty = 'auto' | 'easy' | 'medium' | 'hard';
+
 export interface Interview {
   id: string;
   role: string;
@@ -6,7 +9,8 @@ export interface Interview {
   questions: string[];
   createdAt: Date;
   jobDescription?: string;
-  questionType?: 'technical' | 'behavioural' | 'hybrid';
+  questionType?: QuestionType;
+  difficulty?: Difficulty;
 }
 
 export interface InterviewSession {

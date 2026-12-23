@@ -3,23 +3,8 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Home, Sparkles } from "lucide-react";
 import { CreateInterviewDialog } from './CreateInterviewDialog';
-import { useTextToSpeech } from '@/utils/useTextToSpeech';
-// import { VoiceSettings } from '@/components/VoiceSettings';
-
-// const { voices, currentVoiceIndex, rate, pitch, volume, setVoice, setRate, setPitch, setVolume, speak } = useTextToSpeech();
-
-// <VoiceSettings
-//   voices={voices}
-//   currentVoiceIndex={currentVoiceIndex}
-//   rate={rate}
-//   pitch={pitch}
-//   volume={volume}
-//   onVoiceChange={setVoice}
-//   onRateChange={setRate}
-//   onPitchChange={setPitch}
-//   onVolumeChange={setVolume}
-//   onTest={() => speak("This is a test of the voice settings.")}
-// />
+import { QuestionType, Difficulty } from '@/types/interview';
+import { APP_NAME } from '@/constants/site';
 
 interface HeaderProps {
   isDialogOpen: boolean;
@@ -32,8 +17,12 @@ interface HeaderProps {
   setSkills: (skills: string) => void;
   jobDescription: string;
   setJobDescription: (v: string) => void;
-  questionType: string;
-  setQuestionType: (v: string) => void;
+  questionType: QuestionType;
+  setQuestionType: (v: QuestionType) => void;
+  difficulty: Difficulty;
+  setDifficulty: (v: Difficulty) => void;
+  questionCount: number;
+  setQuestionCount: (v: number) => void;
   onSave: () => void;
   loading: boolean;
   error: string | null;
@@ -52,50 +41,52 @@ export const Header: React.FC<HeaderProps> = ({
   setJobDescription,
   questionType,
   setQuestionType,
+  difficulty,
+  setDifficulty,
+  questionCount,
+  setQuestionCount,
   onSave,
   loading,
   error,
 }) => {
   return (
-    <header className="bg-white/80 backdrop-blur-md border-b border-indigo-100 sticky top-0 z-50 shadow-sm">
-      <div className="container mx-auto px-4 py-4">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center space-x-3">
-            <div className="bg-gradient-to-br from-indigo-500 to-purple-600 p-2 rounded-xl">
-              <Sparkles className="h-6 w-6 text-white" />
-            </div>
-            <div>
-              <h1 className="text-xl md:text-2xl font-bold bg-gradient-to-r from-indigo-600 to-purple-600 bg-clip-text text-transparent">
-                AI Interview Generator
-              </h1>
-              <p className="text-xs md:text-sm text-gray-600">Practice makes perfect</p>
-            </div>
+    <header className="sticky top-0 z-50 border-b border-gray-100 bg-white/80 backdrop-blur-md">
+      <div className="container mx-auto flex h-16 items-center justify-between px-4">
+        <Link href="/" className="flex items-center gap-3">
+          <div className="rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 p-2 shadow-sm">
+            <Sparkles className="h-5 w-5 text-white" />
           </div>
-          <div className="flex items-center gap-3">
-            <Link href="/">
-              <Button className="bg-white hover:bg-gray-50 text-gray-900 border-2 border-gray-200 font-semibold shadow-md">
-                <Home className="h-4 w-4 mr-2" />
-                <span className="hidden sm:inline">Home</span>
-              </Button>
-            </Link>
-            <CreateInterviewDialog
-              isOpen={isDialogOpen}
-              onOpenChange={onDialogChange}
-              role={role}
-              setRole={setRole}
-              experience={experience}
-              setExperience={setExperience}
-              skills={skills}
-              setSkills={setSkills}
-              jobDescription={jobDescription}
-              setJobDescription={setJobDescription}
-              questionType={questionType}
-              setQuestionType={setQuestionType}
-              onSave={onSave}
-              loading={loading}
-              error={error}
-            />
-          </div>
+          <span className="text-lg font-bold text-gray-900">{APP_NAME}</span>
+        </Link>
+
+        <div className="flex items-center gap-2">
+          <Link href="/">
+            <Button variant="ghost" className="font-semibold text-gray-700 hover:bg-gray-100">
+              <Home className="mr-2 h-4 w-4" />
+              <span className="hidden sm:inline">Home</span>
+            </Button>
+          </Link>
+          <CreateInterviewDialog
+            isOpen={isDialogOpen}
+            onOpenChange={onDialogChange}
+            role={role}
+            setRole={setRole}
+            experience={experience}
+            setExperience={setExperience}
+            skills={skills}
+            setSkills={setSkills}
+            jobDescription={jobDescription}
+            setJobDescription={setJobDescription}
+            questionType={questionType}
+            setQuestionType={setQuestionType}
+            difficulty={difficulty}
+            setDifficulty={setDifficulty}
+            questionCount={questionCount}
+            setQuestionCount={setQuestionCount}
+            onSave={onSave}
+            loading={loading}
+            error={error}
+          />
         </div>
       </div>
     </header>

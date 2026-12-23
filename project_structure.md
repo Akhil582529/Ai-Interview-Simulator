@@ -1,13 +1,13 @@
 # 📁 ai-project - Project Structure
 
-*Generated on: 19/12/2026, 17:05:59*
+*Generated on: 23/12/2026, 20:16:26*
 
 ## 📋 Quick Overview
 
 | Metric | Value |
 |--------|-------|
-| 📄 Total Files | 104 |
-| 📁 Total Folders | 30 |
+| 📄 Total Files | 103 |
+| 📁 Total Folders | 27 |
 | 🌳 Max Depth | 3 levels |
 | 🛠️ Tech Stack | React, Next.js, TypeScript, CSS, Node.js |
 
@@ -25,35 +25,34 @@
 
 ### By File Type
 
-- ⚛️ **.tsx** (React TypeScript files): 33 files (31.7%)
-- 🔷 **.ts** (TypeScript files): 28 files (26.9%)
-- 🖼️ **.png** (PNG images): 17 files (16.3%)
-- 🎨 **.svg** (SVG images): 11 files (10.6%)
-- 📄 **.py** (Other files): 5 files (4.8%)
-- ⚙️ **.json** (JSON files): 4 files (3.8%)
+- ⚛️ **.tsx** (React TypeScript files): 36 files (35.0%)
+- 🔷 **.ts** (TypeScript files): 28 files (27.2%)
+- 🖼️ **.png** (PNG images): 17 files (16.5%)
+- 🎨 **.svg** (SVG images): 11 files (10.7%)
+- ⚙️ **.json** (JSON files): 4 files (3.9%)
+- 📖 **.md** (Markdown files): 2 files (1.9%)
 - 📄 **.mjs** (Other files): 2 files (1.9%)
 - 🚫 **.gitignore** (Git ignore): 1 files (1.0%)
-- 📖 **.md** (Markdown files): 1 files (1.0%)
 - 🎨 **.css** (Stylesheets): 1 files (1.0%)
-- 📄 **.csv** (Other files): 1 files (1.0%)
+- 📄 **.tsbuildinfo** (Other files): 1 files (1.0%)
 
 ### By Category
 
-- **React**: 33 files (31.7%)
-- **TypeScript**: 28 files (26.9%)
-- **Assets**: 28 files (26.9%)
-- **Other**: 8 files (7.7%)
-- **Config**: 4 files (3.8%)
+- **React**: 36 files (35.0%)
+- **TypeScript**: 28 files (27.2%)
+- **Assets**: 28 files (27.2%)
+- **Config**: 4 files (3.9%)
+- **Other**: 3 files (2.9%)
+- **Docs**: 2 files (1.9%)
 - **DevOps**: 1 files (1.0%)
-- **Docs**: 1 files (1.0%)
 - **Styles**: 1 files (1.0%)
 
 ### 📁 Largest Directories
 
-- **root**: 104 files
+- **root**: 103 files
 - **public**: 28 files
-- **components**: 25 files
-- **app**: 17 files
+- **components**: 27 files
+- **app**: 16 files
 - **public/covers**: 13 files
 
 ## 🌳 Directory Structure
@@ -66,8 +65,9 @@ ai-project/
 │   │   ├── ⚛️ layout.tsx
 │   │   ├── 📂 sign-in/
 │   │   │   └── ⚛️ page.tsx
-│   │   └── 📂 sign-up/
+│   │   ├── 📂 sign-up/
 │   │   │   └── ⚛️ page.tsx
+│   │   └── ⚛️ template.tsx
 │   ├── 📂 (root)/
 │   │   ├── 📂 interview/
 │   │   │   └── ⚛️ page.tsx
@@ -84,11 +84,7 @@ ai-project/
 │   │   │   └── 🔷 route.ts
 │   │   ├── 📂 realtime-sessions/
 │   │   │   └── 🔷 route.ts
-│   │   ├── 📂 text-to-speech/
-│   │   │   └── 🔷 route.ts
-│   │   ├── 📂 transcribe/
-│   │   │   └── 🔷 route.ts
-│   │   └── 📂 whisper-transcribe/
+│   │   └── 📂 text-to-speech/
 │   │   │   └── 🔷 route.ts
 │   ├── 🎨 globals.css
 │   ├── ⚛️ layout.tsx
@@ -98,6 +94,7 @@ ai-project/
 │   ├── ⚛️ AuthForm.tsx
 │   ├── ⚛️ CreateInterviewDialog.tsx
 │   ├── ⚛️ CustomFormField.tsx
+│   ├── ⚛️ FadeIn.tsx
 │   ├── ⚛️ FeedbackScreen.tsx
 │   ├── ⚛️ GazeTracker.tsx
 │   ├── ⚛️ Header.tsx
@@ -107,6 +104,7 @@ ai-project/
 │   ├── ⚛️ LoadingScreen.tsx
 │   ├── ⚛️ PracticeMode.tsx
 │   ├── ⚛️ PracticeModeEnhanced.tsx
+│   ├── ⚛️ Segmented.tsx
 │   ├── 🎨 ui/
 │   │   ├── ⚛️ Agent.tsx
 │   │   ├── ⚛️ badge.tsx
@@ -123,9 +121,9 @@ ai-project/
 │   └── ⚛️ VoiceSettings.tsx
 ├── ⚙️ components.json
 ├── 📂 constants/
-│   └── 🔷 index.ts
+│   ├── 🔷 index.ts
+│   └── 🔷 site.ts
 ├── 📂 data/
-│   └── 📄 IT_Job_Roles_Skills.csv
 ├── 🔵 🔍 **eslint.config.mjs**
 ├── 📂 firebase/
 │   ├── 🔷 admin.ts
@@ -133,12 +131,14 @@ ai-project/
 ├── 📚 lib/
 │   ├── 📂 actions/
 │   │   └── 🔷 auth.action.ts
+│   ├── 🔷 apiGuard.ts
 │   └── 🔷 utils.ts
 ├── 🔷 next-env.d.ts
 ├── 🟡 ▲ **next.config.ts**
 ├── 🟡 🔒 **package-lock.json**
 ├── 🔴 📦 **package.json**
 ├── 📄 postcss.config.mjs
+├── 📖 project_structure.md
 ├── 🌐 public/
 │   ├── 🖼️ ai-avatar.png
 │   ├── 🎨 calendar.svg
@@ -170,17 +170,13 @@ ai-project/
 │   ├── 🖼️ user-avatar.png
 │   └── 🎨 window.svg
 ├── 📂 python/
-│   ├── 📄 analyze_wrapper.py
-│   ├── 📄 app.py
-│   ├── 📄 pdfparser.py
-│   ├── 📄 resume_analyzer.py
-│   ├── 📂 temp_audio/
-│   └── 📄 whisper_stt.py
 ├── 🔴 📖 **README.md**
 ├── 📂 services/
 │   ├── 🔷 elevenLabsService.ts
+│   ├── 🔷 interviewHistory.ts
 │   └── 🔷 interviewService.ts
 ├── 🟡 🔷 **tsconfig.json**
+├── 📄 tsconfig.tsbuildinfo
 ├── 📂 types/
 │   ├── 🔷 index.d.ts
 │   ├── 🔷 interview.ts
@@ -189,11 +185,10 @@ ai-project/
 │   ├── 🔷 GeminiAIModal.ts
 │   ├── 🔷 interviewHelpers.ts
 │   ├── 🔷 useGazeTracking.ts
-│   ├── 🔷 useOpenAITTS.ts
 │   ├── 🔷 useSpeechToText.ts
 │   ├── 🔷 useTextToSpeech.ts
 │   ├── 🔷 useVoiceAgent.ts
-│   └── 🔷 useWhisperSTT.ts
+│   └── 🔷 voiceInstructions.ts
 ```
 
 ## 📖 Legend

@@ -14,7 +14,7 @@ export async function getUidFromSession(): Promise<string | null> {
   }
 }
 
-export type QuotaKind = 'interviews' | 'feedback' | 'voice';
+export type QuotaKind = 'interviews' | 'feedback' | 'voice' | 'resume';
 
 /** Counts one use for today (UTC). Returns false if the daily limit is reached. */
 export async function consumeQuota(uid: string, kind: QuotaKind, limit: number): Promise<boolean> {
@@ -29,8 +29,12 @@ export async function consumeQuota(uid: string, kind: QuotaKind, limit: number):
   });
 }
 
+// Relaxed limits while developing, so testing doesn't lock you out.
+const LIMIT_MULTIPLIER = process.env.NODE_ENV === 'production' ? 1 : 10;
+
 export const DAILY_LIMITS: Record<QuotaKind, number> = {
-  interviews: 10,
-  feedback: 10,
-  voice: 3,
+  interviews: 10 * LIMIT_MULTIPLIER,
+  feedback: 10 * LIMIT_MULTIPLIER,
+  voice: 3 * LIMIT_MULTIPLIER,
+  resume: 5 * LIMIT_MULTIPLIER,
 };

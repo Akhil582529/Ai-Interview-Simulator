@@ -2,7 +2,7 @@ import React from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Clock, MessageSquare, Target, TrendingUp, Play, Award, Plus } from "lucide-react";
+import { Clock, MessageSquare, Target, TrendingUp, Play, Award, Plus, FileText } from "lucide-react";
 import { Interview } from '@/types/interview';
 import { skillsArray, formatDate, getDifficultyLevel } from '@/utils/interviewHelpers';
 
@@ -11,6 +11,18 @@ interface InterviewDetailsProps {
   onStartPractice: (interview: Interview) => void;
   onCreateNew: () => void;
 }
+
+const QUESTION_TYPE_LABEL: Record<string, string> = {
+  technical: 'Technical',
+  behavioural: 'Behavioural',
+  hybrid: 'Hybrid',
+};
+
+const DIFFICULTY_LABEL: Record<string, string> = {
+  easy: 'Easy',
+  medium: 'Medium',
+  hard: 'Hard',
+};
 
 export const InterviewDetails: React.FC<InterviewDetailsProps> = ({
   interview,
@@ -43,6 +55,13 @@ export const InterviewDetails: React.FC<InterviewDetailsProps> = ({
     );
   }
 
+  const difficultyText =
+    interview.difficulty && interview.difficulty !== 'auto'
+      ? DIFFICULTY_LABEL[interview.difficulty]
+      : getDifficultyLevel(interview.experience);
+
+  const skillList = skillsArray(interview.skills ?? '').filter(Boolean);
+
   return (
     <Card className="shadow-xl border-0 bg-white">
       <CardHeader className="bg-gradient-to-r from-indigo-600 to-purple-600 text-white">
@@ -55,22 +74,38 @@ export const InterviewDetails: React.FC<InterviewDetailsProps> = ({
               <span>{interview.role}</span>
             </CardTitle>
             <div className="flex flex-wrap items-center gap-3 text-sm text-indigo-100 mb-4">
-              <div className="flex items-center bg-white/20 backdrop-blur-sm px-3 py-1 rounded-lg">
-                <Clock className="h-4 w-4 mr-2" />
-                <span>{interview.experience}</span>
-              </div>
+              {interview.experience && (
+                <div className="flex items-center bg-white/20 backdrop-blur-sm px-3 py-1 rounded-lg">
+                  <Clock className="h-4 w-4 mr-2" />
+                  <span>{interview.experience}</span>
+                </div>
+              )}
               <div className="flex items-center bg-white/20 backdrop-blur-sm px-3 py-1 rounded-lg">
                 <MessageSquare className="h-4 w-4 mr-2" />
                 <span>{interview.questions.length} Questions</span>
               </div>
+              {interview.questionType && (
+                <div className="flex items-center bg-white/20 backdrop-blur-sm px-3 py-1 rounded-lg">
+                  <Target className="h-4 w-4 mr-2" />
+                  <span>{QUESTION_TYPE_LABEL[interview.questionType]}</span>
+                </div>
+              )}
+              {interview.jobDescription && interview.jobDescription.trim() && (
+                <div className="flex items-center bg-white/20 backdrop-blur-sm px-3 py-1 rounded-lg">
+                  <FileText className="h-4 w-4 mr-2" />
+                  <span>Job description</span>
+                </div>
+              )}
             </div>
-            <div className="flex flex-wrap gap-2">
-              {skillsArray(interview.skills).map((skill, index) => (
-                <Badge key={index} className="bg-white/20 backdrop-blur-sm text-white border-0 hover:bg-white/30 font-medium">
-                  {skill}
-                </Badge>
-              ))}
-            </div>
+            {skillList.length > 0 && (
+              <div className="flex flex-wrap gap-2">
+                {skillList.map((skill, index) => (
+                  <Badge key={index} className="bg-white/20 backdrop-blur-sm text-white border-0 hover:bg-white/30 font-medium">
+                    {skill}
+                  </Badge>
+                ))}
+              </div>
+            )}
           </div>
           <Button
             onClick={() => onStartPractice(interview)}
@@ -117,7 +152,7 @@ export const InterviewDetails: React.FC<InterviewDetailsProps> = ({
                 <div>
                   <p className="text-xs text-gray-600 font-medium mb-1">Difficulty</p>
                   <p className="text-2xl font-bold text-pink-600">
-                    {getDifficultyLevel(interview.experience)}
+                    {difficultyText}
                   </p>
                 </div>
                 <div className="bg-pink-100 p-3 rounded-lg">
